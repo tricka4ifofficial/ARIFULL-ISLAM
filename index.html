@@ -1,0 +1,52 @@
+name: Update Live Code Index
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - "repo_files.json"
+
+permissions:
+  contents: write
+
+jobs:
+  build-index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate repo_files.json
+        run: |
+          python3 - <<'EOF'
+          import json, os
+
+          skip_dirs = {".git", ".github", "__pycache__", "node_modules", ".gradle", "build"}
+          allowed_ext = (
+              ".py", ".kt", ".kts", ".js", ".ts", ".html", ".css",
+              ".json", ".md", ".txt", ".xml", ".gradle", ".properties",
+              ".toml", ".yml", ".yaml", ".sh", ".bat", ".ps1"
+          )
+          files = []
+          for root, dirs, filenames in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in skip_dirs]
+              for name in sorted(filenames):
+                  if name.startswith(".env"):
+                      continue
+                  if name.lower().endswith(allowed_ext):
+                      rel = os.path.relpath(os.path.join(root, name), ".").replace("\\", "/")
+                      files.append(rel)
+
+          with open("repo_files.json", "w", encoding="utf-8") as f:
+              json.dump({"files": files}, f, indent=2, ensure_ascii=False)
+          EOF
+
+      - name: Commit and push repo_files.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add repo_files.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update repo_files.json for live code index"
+            git push
+          fi
