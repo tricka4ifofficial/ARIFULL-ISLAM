@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "TRICK A4IF COPYRIGHT REMOVER",
+  "description": "Cross-platform video editing and reframing suite featuring Video Maker, SHORTS 9:16 reframing, MOVIE CUT timeline processing, and owner-controlled trial and license activation.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

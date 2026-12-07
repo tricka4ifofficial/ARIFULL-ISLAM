@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 
-APP_NAME = "MediaCut Studio"
-APP_SLUG = "mediacut_studio"
+APP_NAME = "TRICK A4IF COPYRIGHT REMOVER"
+APP_SLUG = "trick_a4if_copyright_remover"
 APP_VERSION = "1.0.0"
 
 SUPPORTED_VIDEO_EXTENSIONS: Tuple[str, ...] = (
@@ -47,9 +47,57 @@ SUPPORTED_IMAGE_EXTENSIONS: Tuple[str, ...] = (
     ".bmp",
 )
 
+# Free Trial & Owner-Controlled License Activation defaults
+DEFAULT_TRIAL_DAYS = 7
+DEFAULT_TRIAL_MAX_EXPORTS = 15
+DEFAULT_TRIAL_CLOCK_SKEW_TOLERANCE_SEC = 300
+LICENSE_KEY_PREFIX = "TA4IF"
+LICENSE_KEY_FORMAT_HINT = "TA4IF-XXXX-XXXX-XXXX-XXXX"
+LICENSE_HMAC_ENV_VAR = "TRICK_A4IF_LICENSE_SECRET"
+LICENSE_DEFAULT_SIGNING_SALT = "trick_a4if_owner_license_v1"
+
+# Video Maker workflow defaults
+VIDEO_MAKER_TEMPLATES: Tuple[str, ...] = (
+    "Clean Frame",
+    "News Frame",
+    "Cinematic Pillar",
+    "Split Reaction",
+    "Minimal Border",
+)
+BLOCKER_PLACEMENTS: Tuple[str, ...] = ("Start", "Middle", "End")
+DEFAULT_VIDEO_MAKER_TEMPLATE = "Clean Frame"
+DEFAULT_BLOCKER_PLACEMENT = "Middle"
+DEFAULT_PERSONAL_VIDEO_SCALE = 0.28
+
+# SHORTS workflow defaults
 DEFAULT_SHORTS_WIDTH = 720
 DEFAULT_SHORTS_HEIGHT = 1280
+DEFAULT_SHORTS_ASPECT_RATIO = "9:16"
 DEFAULT_SHORTS_FPS = 30
+DEFAULT_SHORTS_CROP_MODE = "auto"
+DEFAULT_SHORTS_SILENCE_THRESHOLD_DB = -35.0
+DEFAULT_SHORTS_MIN_SILENCE_SEC = 0.6
+DEFAULT_SHORTS_VOICE_GAIN = 1.0
+DEFAULT_SHORTS_BGM_GAIN = 0.35
+
+# MOVIE CUT workflow defaults
+MOVIE_CUT_CROP_MODES: Tuple[str, ...] = ("AUTO", "MANUAL")
+MOVIE_CUT_FIT_MODES: Tuple[str, ...] = ("Fit", "Fit - no stretch")
+DEFAULT_MOVIE_CUT_CROP_MODE = "AUTO"
+DEFAULT_MOVIE_CUT_FIT_MODE = "Fit - no stretch"
+DEFAULT_MOVIE_CUT_MIRROR = False
+DEFAULT_MOVIE_CUT_FLIP_EVERY_SEC = 0.0
+DEFAULT_MOVIE_CUT_PLAY_FOR_SEC = 5.0
+DEFAULT_MOVIE_CUT_FREEZE_FOR_SEC = 0.0
+DEFAULT_VOICE_CLEAR_STRENGTH = 0.5
+DEFAULT_COLOUR_GRADING: Dict[str, float] = {
+    "brightness": 0.0,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "gamma": 1.0,
+    "hue": 0.0,
+    "temperature": 0.0,
+}
 
 
 class PerformanceTier(str, Enum):
