@@ -1,6 +1,6 @@
 {
-  "updated_at": "220c243ce967f6b9039a80a6835031b5556fbe23",
-  "count": 46,
+  "updated_at": "7dddf82eaecbea1d8159fa85afc8f88446b420e0",
+  "count": 48,
   "files": [
     "app_config.py",
     "build.gradle.kts",
@@ -11,10 +11,12 @@
     "free_ai_model_connector.py",
     "free_ai_workflow_bridge.py",
     "gradle.properties",
+    "index.html",
     "metadata.json",
     "movie_cut_feature.py",
     "owner_keygen.py",
     "preview_widgets.py",
+    "repo_files.json",
     "settings.gradle.kts",
     "shorts_reframe_feature.py",
     "trial_license_engine.py",
