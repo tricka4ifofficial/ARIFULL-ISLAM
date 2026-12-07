@@ -1,0 +1,12 @@
+{
+  "appId": "com.tricka4if.copyrightremover",
+  "appName": "TRICK A4IF COPYRIGHT REMOVER",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#0B0F17",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

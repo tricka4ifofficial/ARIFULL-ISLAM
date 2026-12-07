@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+  />
+  <title>TRICK A4IF COPYRIGHT REMOVER</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar card">
+      <div class="brand-block">
+        <h1 class="app-title">TRICK A4IF COPYRIGHT REMOVER</h1>
+        <p class="app-subtitle">Mobile Framing, Timeline, Audio DSP &amp; Free-Tier AI Bridges</p>
+      </div>
+      <div class="header-controls">
+        <label class="inline-field" for="tierSelect">
+          <span>Device Tier</span>
+          <select id="tierSelect" aria-label="Device Performance Tier">
+            <option value="low">Low (720p Lite)</option>
+            <option value="medium" selected>Medium (1080p Balanced)</option>
+            <option value="high">High (Studio Quality)</option>
+          </select>
+        </label>
+        <button id="aiBridgeBadge" type="button" class="pill-btn pill-info">
+          AI Bridges
+        </button>
+        <button id="bridgeBadge" type="button" class="pill-btn pill-warn">
+          Native FFmpeg: Checking...
+        </button>
+        <button id="licenseBadge" type="button" class="pill-btn pill-primary">
+          Trial / License
+        </button>
+      </div>
+    </header>
+
+    <div id="tierWarningBanner" class="notice-banner hidden" role="status"></div>
+
+    <main class="workspace-grid">
+      <!-- Shared Real Video Preview & Timeline Card -->
+      <section class="card preview-card" aria-label="Video Preview">
+        <div class="card-header">
+          <h2>Real Media Preview</h2>
+          <span id="previewMetaBadge" class="meta-chip">No video selected</span>
+        </div>
+
+        <div class="video-stage" id="videoStage">
+          <video id="previewVideo" controls playsinline preload="metadata"></video>
+          <div id="manualCropBox" class="crop-overlay hidden" aria-hidden="true"></div>
+          <div id="previewEmptyState" class="empty-stage">
+            Select a local video file inside any workflow tab to inspect real metadata and frames.
+          </div>
+        </div>
+
+        <div class="preview-meta-row">
+          <span id="previewTimeLabel">00:00.0 / 00:00.0</span>
+          <span id="previewProfileLabel">Profile: Medium (veryfast, CRF 22, max 1080p)</span>
+        </div>
+
+        <!-- Bridge Status & Real Progress -->
+        <div class="progress-section">
+          <div id="bridgeStatusBox" class="bridge-box"></div>
+          <div class="progress-row">
+            <div class="progress-track" aria-label="Render Progress">
+              <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <span id="progressPercent" class="progress-pct">0.0%</span>
+            <button id="cancelJobBtn" type="button" class="btn btn-danger" disabled>
+              Cancel
+            </button>
+          </div>
+          <div id="jobStatusText" class="job-status">Ready</div>
+        </div>
+      </section>
+
+      <!-- Workflow Tabs & Controls -->
+      <section class="card controls-card" aria-label="Workflow Controls">
+        <nav class="tab-bar" role="tablist" aria-label="Editing Workflows">
+          <button
+            type="button"
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            data-tab="videoMaker"
+          >
+            Video Maker
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="shorts"
+          >
+            SHORTS
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            data-tab="movieCut"
+          >
+            MOVIE CUT
+          </button>
+        </nav>
+
+        <!-- TAB 1: Video Maker -->
+        <form id="tab-videoMaker" class="tab-panel active" onsubmit="return false;">
+          <div class="form-group">
+            <label for="vmMainFile">Main Video</label>
+            <div class="file-row">
+              <input id="vmMainFile" type="file" accept="video/*" />
+              <button type="button" class="btn btn-ghost" data-clear-file="vmMainFile">Clear</button>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="vmTemplate">Template</label>
+              <select id="vmTemplate">
+                <option value="Clean Frame" selected>Clean Frame</option>
+                <option value="News Frame">News Frame</option>
+                <option value="Cinematic Pillar">Cinematic Pillar</option>
+                <option value="Split Reaction">Split Reaction</option>
+                <option value="Minimal Border">Minimal Border</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="vmOutputName">Output Filename (optional)</label>
+              <input id="vmOutputName" type="text" placeholder="my_videomaker.mp4" />
+            </div>
+          </div>
+
+          <fieldset class="sub-card">
+            <legend>Personal Video Overlay (Optional)</legend>
+            <div class="form-group">
+              <label for="vmPersonalFile">Personal Video</label>
+              <div class="file-row">
+                <input id="vmPersonalFile" type="file" accept="video/*" />
+                <button type="button" class="btn btn-ghost" data-clear-file="vmPersonalFile">Clear</button>
+              </div>
+            </div>
+            <div class="three-col">
+              <div class="form-group">
+                <label for="vmPersonalPos">Position</label>
+                <select id="vmPersonalPos">
+                  <option value="bottom_right" selected>Bottom Right</option>
+                  <option value="bottom_left">Bottom Left</option>
+                  <option value="top_right">Top Right</option>
+                  <option value="top_left">Top Left</option>
+                  <option value="center">Center</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="vmPersonalScale">Scale (0.12-0.55)</label>
+                <input id="vmPersonalScale" type="number" min="0.12" max="0.55" step="0.02" value="0.28" />
+              </div>
+              <div class="form-group">
+                <label for="vmPersonalStart">Start (s)</label>
+                <input id="vmPersonalStart" type="number" min="0" step="0.5" value="0" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="vmPersonalAudio" type="checkbox" />
+              <span>Mix personal video audio</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="sub-card">
+            <legend>Blocker Video &amp; Frame Text (Optional)</legend>
+            <div class="form-group">
+              <label for="vmBlockerFile">Blocker Video</label>
+              <div class="file-row">
+                <input id="vmBlockerFile" type="file" accept="video/*" />
+                <button type="button" class="btn btn-ghost" data-clear-file="vmBlockerFile">Clear</button>
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="vmBlockerPlacement">Placement</label>
+                <select id="vmBlockerPlacement">
+                  <option value="Start">Start</option>
+                  <option value="Middle" selected>Middle</option>
+                  <option value="End">End</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="vmBlockerAudioMode">Blocker Audio</label>
+                <select id="vmBlockerAudioMode">
+                  <option value="replace" selected>Replace Main Audio</option>
+                  <option value="mix">Mix With Main</option>
+                  <option value="mute_blocker">Mute Blocker</option>
+                </select>
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="vmFrameText">Frame Text</label>
+                <input id="vmFrameText" type="text" placeholder="Optional caption..." />
+              </div>
+              <div class="form-group">
+                <label for="vmFrameTextPos">Text Position</label>
+                <select id="vmFrameTextPos">
+                  <option value="top" selected>Top</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <button id="vmRunBtn" type="button" class="btn btn-primary btn-block">
+            Start Video Maker Render
+          </button>
+        </form>
+
+        <!-- TAB 2: SHORTS -->
+        <form id="tab-shorts" class="tab-panel" onsubmit="return false;">
+          <div class="form-group">
+            <label for="shInputFile">Source Video (9:16 Vertical)</label>
+            <div class="file-row">
+              <input id="shInputFile" type="file" accept="video/*" />
+              <button type="button" class="btn btn-ghost" data-clear-file="shInputFile">Clear</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="shOutputName">Output Filename (optional)</label>
+            <input id="shOutputName" type="text" placeholder="my_short.mp4" />
+          </div>
+
+          <div class="three-col">
+            <div class="form-group">
+              <label for="shResolution">Resolution</label>
+              <select id="shResolution">
+                <option value="720x1280" selected>720x1280 (9:16)</option>
+                <option value="1080x1920">1080x1920 (HD)</option>
+                <option value="540x960">540x960 (Lite)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="shCropMode">Crop Mode</label>
+              <select id="shCropMode">
+                <option value="AUTO" selected>AUTO</option>
+                <option value="MANUAL">MANUAL</option>
+                <option value="CENTER">CENTER</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="shFramingStyle">Framing Style</label>
+              <select id="shFramingStyle">
+                <option value="crop" selected>Crop Fill</option>
+                <option value="blur_pillar">Blur Pillar</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="shManualOffsets" class="two-col hidden">
+            <div class="form-group">
+              <label for="shOffsetX">Manual X Offset (<span id="shOffsetXVal">0.50</span>)</label>
+              <input id="shOffsetX" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </div>
+            <div class="form-group">
+              <label for="shOffsetY">Manual Y Offset (<span id="shOffsetYVal">0.50</span>)</label>
+              <input id="shOffsetY" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </div>
+          </div>
+
+          <fieldset class="sub-card">
+            <legend>Silence Cut &amp; Audio / BGM Balance</legend>
+            <label class="check-row">
+              <input id="shRemoveSilence" type="checkbox" />
+              <span>Cut Silent Gaps (silencedetect)</span>
+            </label>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="shSilThresh">Silence Threshold (dB)</label>
+                <input id="shSilThresh" type="number" min="-70" max="-5" step="1" value="-35" />
+              </div>
+              <div class="form-group">
+                <label for="shSilMin">Min Silence (s)</label>
+                <input id="shSilMin" type="number" min="0.2" max="5" step="0.1" value="0.6" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="shBgmFile">Background Music (Optional)</label>
+              <div class="file-row">
+                <input id="shBgmFile" type="file" accept="audio/*" />
+                <button type="button" class="btn btn-ghost" data-clear-file="shBgmFile">Clear</button>
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="shVoiceGain">Voice Gain (dB)</label>
+                <input id="shVoiceGain" type="number" min="-24" max="18" step="1" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="shBgmGain">BGM Gain (dB)</label>
+                <input id="shBgmGain" type="number" min="-36" max="12" step="1" value="-12" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="shVoiceClean">Voice Clean DSP (<span id="shVoiceCleanVal">0</span>%)</label>
+              <input id="shVoiceClean" type="range" min="0" max="100" value="0" />
+            </div>
+            <label class="check-row">
+              <input id="shBgmDuck" type="checkbox" checked />
+              <span>Auto-duck BGM under voice</span>
+            </label>
+            <label class="check-row">
+              <input id="shLoudnorm" type="checkbox" />
+              <span>Loudness Normalize (-16 LUFS)</span>
+            </label>
+          </fieldset>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="shCaption">Caption Text (Optional)</label>
+              <input id="shCaption" type="text" placeholder="Short vertical caption..." />
+            </div>
+            <div class="form-group">
+              <label for="shCaptionPos">Caption Position</label>
+              <select id="shCaptionPos">
+                <option value="bottom" selected>Bottom</option>
+                <option value="center">Center</option>
+                <option value="top">Top</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="shAiSuggestBtn" type="button" class="btn btn-secondary">
+            AI Suggest Caption &amp; Audio
+          </button>
+          <div id="shAiNote" class="ai-note hidden"></div>
+
+          <button id="shRunBtn" type="button" class="btn btn-primary btn-block">
+            Generate SHORTS Video
+          </button>
+        </form>
+
+        <!-- TAB 3: MOVIE CUT -->
+        <form id="tab-movieCut" class="tab-panel" onsubmit="return false;">
+          <div class="form-group">
+            <label for="mcInputFile">Movie / Clip Input</label>
+            <div class="file-row">
+              <input id="mcInputFile" type="file" accept="video/*" />
+              <button type="button" class="btn btn-ghost" data-clear-file="mcInputFile">Clear</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="mcOutputName">Output Filename (optional)</label>
+            <input id="mcOutputName" type="text" placeholder="my_movie_cut.mp4" />
+          </div>
+
+          <fieldset class="sub-card">
+            <legend>Timeline Trim</legend>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="mcTrimStart">Start (s)</label>
+                <div class="file-row">
+                  <input id="mcTrimStart" type="number" min="0" step="0.1" value="0" />
+                  <button id="mcSetInBtn" type="button" class="btn btn-ghost">Set In</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="mcTrimEnd">End (s)</label>
+                <div class="file-row">
+                  <input id="mcTrimEnd" type="number" min="0" step="0.1" value="0" />
+                  <button id="mcSetOutBtn" type="button" class="btn btn-ghost">Set Out</button>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="sub-card">
+            <legend>Personal Video Overlay (Optional)</legend>
+            <div class="form-group">
+              <label for="mcPersonalFile">Personal Video</label>
+              <div class="file-row">
+                <input id="mcPersonalFile" type="file" accept="video/*" />
+                <button type="button" class="btn btn-ghost" data-clear-file="mcPersonalFile">Clear</button>
+              </div>
+            </div>
+            <div class="three-col">
+              <div class="form-group">
+                <label for="mcPersonalPos">Position</label>
+                <select id="mcPersonalPos">
+                  <option value="bottom_right" selected>Bottom Right</option>
+                  <option value="bottom_left">Bottom Left</option>
+                  <option value="top_right">Top Right</option>
+                  <option value="top_left">Top Left</option>
+                  <option value="center">Center</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="mcPersonalScale">Scale (0.12-0.55)</label>
+                <input id="mcPersonalScale" type="number" min="0.12" max="0.55" step="0.02" value="0.28" />
+              </div>
+              <div class="form-group">
+                <label for="mcPersonalStart">Start (s)</label>
+                <input id="mcPersonalStart" type="number" min="0" step="0.5" value="0" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="mcPersonalAudio" type="checkbox" />
+              <span>Mix personal video audio</span>
+            </label>
+          </fieldset>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="mcCropMode">Crop Mode</label>
+              <select id="mcCropMode">
+                <option value="AUTO" selected>AUTO</option>
+                <option value="MANUAL">MANUAL</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mcFitMode">Fit Mode</label>
+              <select id="mcFitMode">
+                <option value="Fit - no stretch" selected>Fit - no stretch</option>
+                <option value="Fit">Fit</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="mcManualCropControls" class="sub-card hidden">
+            <div class="two-col">
+              <div class="form-group">
+                <label for="mcCropX">Crop X % (<span id="mcCropXVal">0</span>%)</label>
+                <input id="mcCropX" type="range" min="0" max="70" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="mcCropY">Crop Y % (<span id="mcCropYVal">0</span>%)</label>
+                <input id="mcCropY" type="range" min="0" max="70" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="mcCropW">Crop Width % (<span id="mcCropWVal">100</span>%)</label>
+                <input id="mcCropW" type="range" min="20" max="100" value="100" />
+              </div>
+              <div class="form-group">
+                <label for="mcCropH">Crop Height % (<span id="mcCropHVal">100</span>%)</label>
+                <input id="mcCropH" type="range" min="20" max="100" value="100" />
+              </div>
+            </div>
+          </div>
+
+          <fieldset class="sub-card">
+            <legend>Audio DSP (FFmpeg Filters)</legend>
+            <label class="check-row">
+              <input id="mcAiVoiceCut" type="checkbox" />
+              <span>AI Voice Cut (Stereo Vocal-Band Attenuation DSP)</span>
+            </label>
+            <label class="check-row">
+              <input id="mcBgmRemover" type="checkbox" />
+              <span>Background Music Remover (Speech Bandpass/Denoise DSP)</span>
+            </label>
+            <div class="form-group">
+              <label for="mcVoiceStrength">Voice Clear Strength (<span id="mcVoiceStrengthVal">50</span>%)</label>
+              <input id="mcVoiceStrength" type="range" min="0" max="100" value="50" />
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="mcNoiseMode">Noise Reduction</label>
+                <select id="mcNoiseMode">
+                  <option value="off">Off</option>
+                  <option value="gentle">Gentle</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="aggressive">Aggressive</option>
+                </select>
+              </div>
+              <label class="check-row">
+                <input id="mcLoudnorm" type="checkbox" />
+                <span>Loudness Normalize (-16 LUFS)</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="sub-card">
+            <legend>Mirror, Flip, Zoom &amp; FREEZE</legend>
+            <div class="two-col">
+              <label class="check-row">
+                <input id="mcMirror" type="checkbox" />
+                <span>Mirror (H-Flip)</span>
+              </label>
+              <div class="form-group">
+                <label for="mcFlipEvery">Flip Every (s, 0=Off)</label>
+                <input id="mcFlipEvery" type="number" min="0" max="600" step="1" value="0" />
+              </div>
+            </div>
+            <div class="three-col">
+              <div class="form-group">
+                <label for="mcPlayFor">Play For (s)</label>
+                <input id="mcPlayFor" type="number" min="0.5" max="600" step="0.5" value="5" />
+              </div>
+              <div class="form-group">
+                <label for="mcFreezeFor">Freeze For (s, 0=Off)</label>
+                <input id="mcFreezeFor" type="number" min="0" max="15" step="0.5" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="mcSubtleZoom">Subtle Zoom (1.00-1.25)</label>
+                <input id="mcSubtleZoom" type="number" min="1" max="1.25" step="0.02" value="1.00" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="sub-card">
+            <legend>COLOUR GRADING</legend>
+            <div class="three-col">
+              <div class="form-group">
+                <label for="cgBrightness">Brightness</label>
+                <input id="cgBrightness" type="number" min="-1" max="1" step="0.05" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="cgContrast">Contrast</label>
+                <input id="cgContrast" type="number" min="0" max="3" step="0.05" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="cgSaturation">Saturation</label>
+                <input id="cgSaturation" type="number" min="0" max="3" step="0.05" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="cgGamma">Gamma</label>
+                <input id="cgGamma" type="number" min="0.1" max="5" step="0.05" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="cgHue">Hue</label>
+                <input id="cgHue" type="number" min="-180" max="180" step="2" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="cgTemp">Temperature</label>
+                <input id="cgTemp" type="number" min="-1" max="1" step="0.05" value="0" />
+              </div>
+            </div>
+            <button id="mcResetColoursBtn" type="button" class="btn btn-ghost">
+              Reset Colours
+            </button>
+          </fieldset>
+
+          <button id="mcAiRecommendBtn" type="button" class="btn btn-secondary">
+            AI Recommend DSP &amp; Variation
+          </button>
+          <div id="mcAiNote" class="ai-note hidden"></div>
+
+          <button id="mcRunBtn" type="button" class="btn btn-primary btn-block">
+            Start MOVIE CUT Render
+          </button>
+        </form>
+
+        <!-- Diagnostics / Bridge Log -->
+        <div class="log-panel">
+          <div class="card-header">
+            <h3>Bridge &amp; Diagnostics Log</h3>
+            <button id="clearLogBtn" type="button" class="btn btn-ghost">Clear Log</button>
+          </div>
+          <pre id="diagnosticsLog" class="log-output"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Free-Tier AI Bridges Modal -->
+  <div id="aiBridgeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <div class="modal-card card">
+      <div class="card-header">
+        <h2 id="aiModalTitle">Free-Tier AI Connector Bridges</h2>
+        <button id="closeAiBridgeBtn" type="button" class="btn btn-ghost">Close</button>
+      </div>
+      <div class="license-summary">
+        <div><strong>Bridge #1:</strong> User-configured HTTPS model &amp; catalog loader (Gemini REST, Groq, OpenRouter <code>:free</code>, HuggingFace, or Custom OpenAI-compatible).</div>
+        <div><strong>Bridge #2:</strong> Workflow helper for SHORTS captions and MOVIE CUT DSP/framing plans (falls back deterministically offline or on HTTP 429).</div>
+      </div>
+
+      <div class="form-group">
+        <label for="aiProviderSelect">Provider Profile</label>
+        <select id="aiProviderSelect"></select>
+      </div>
+
+      <div class="two-col">
+        <div class="form-group">
+          <label for="aiModelSelect">Available Models</label>
+          <select id="aiModelSelect"></select>
+        </div>
+        <div class="form-group">
+          <label for="aiCustomModelInput">Active / Custom Model ID</label>
+          <input id="aiCustomModelInput" type="text" placeholder="e.g. gemini-2.5-flash" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="aiApiKeyInput">Your Free-Tier API Key (Stored Locally Only)</label>
+        <div class="file-row">
+          <input id="aiApiKeyInput" type="password" placeholder="Paste your own key..." />
+          <button id="aiClearKeyBtn" type="button" class="btn btn-ghost">Clear Key</button>
+        </div>
+        <span id="aiKeyMaskStatus" class="feedback-text"></span>
+      </div>
+
+      <div class="form-group">
+        <label for="aiCustomEndpointInput">Custom Endpoint URL (for Custom OpenAI / Local)</label>
+        <input id="aiCustomEndpointInput" type="url" placeholder="https://... or http://127.0.0.1:11434/v1" />
+      </div>
+
+      <div class="form-group">
+        <label for="aiRemoteCatalogInput">Optional Remote JSON Model Catalog URL (HTTPS)</label>
+        <input id="aiRemoteCatalogInput" type="url" placeholder="https://example.com/ta4if-ai-catalog.json" />
+      </div>
+
+      <div id="aiQuotaBox" class="license-summary"></div>
+
+      <div class="modal-actions">
+        <button id="aiSaveBtn" type="button" class="btn btn-ghost">Save</button>
+        <button id="aiSyncCatalogBtn" type="button" class="btn btn-ghost">Sync Catalog</button>
+        <button id="aiFetchModelsBtn" type="button" class="btn btn-secondary">Fetch Live Models</button>
+        <button id="aiTestBtn" type="button" class="btn btn-primary">Test Endpoint</button>
+      </div>
+      <p id="aiBridgeFeedback" class="feedback-text"></p>
+    </div>
+  </div>
+
+  <!-- Trial & License Modal -->
+  <div id="licenseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
+    <div class="modal-card card">
+      <div class="card-header">
+        <h2 id="licenseModalTitle">Trial &amp; License Activation</h2>
+        <button id="closeLicenseBtn" type="button" class="btn btn-ghost">Close</button>
+      </div>
+      <div id="licenseSummaryBox" class="license-summary"></div>
+      <div class="form-group">
+        <label for="licenseKeyInput">Owner-Issued License Key</label>
+        <input
+          id="licenseKeyInput"
+          type="text"
+          placeholder="TA4IF1.<payload>.<signature>"
+        />
+      </div>
+      <div class="modal-actions">
+        <button id="activateLicenseBtn" type="button" class="btn btn-primary">
+          Verify &amp; Activate
+        </button>
+        <button id="deactivateLicenseBtn" type="button" class="btn btn-ghost">
+          Clear Stored License
+        </button>
+      </div>
+      <p id="licenseFeedback" class="feedback-text"></p>
+    </div>
+  </div>
+</body>
+</html>

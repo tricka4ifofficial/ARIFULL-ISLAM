@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "catalog_name": "TRICK A4IF COPYRIGHT REMOVER — Free-Tier AI Model Catalog",
+  "updated_utc": "2026-12-07T00:00:00Z",
+  "notes": "Public free-tier provider & model metadata template ready for HTTPS hosting (GitHub Gist / GitHub Raw / Vercel / Netlify). Never embed private API keys in this file; users supply their own free-tier API keys locally or via environment variables.",
+  "providers": [
+    {
+      "provider_id": "gemini_free",
+      "display_name": "Gemini API (Free Tier REST)",
+      "provider_type": "gemini_rest",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "default_model": "gemini-2.5-flash",
+      "models": [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash"
+      ],
+      "free_tier_rpm_limit": 15,
+      "free_tier_rpd_limit": 1000,
+      "requires_api_key": true,
+      "env_var_name": "GEMINI_API_KEY",
+      "docs_url": "https://ai.google.dev/gemini-api/docs/rate-limits",
+      "notes": "Requires user's own free-tier Gemini API key. Subject to Google RPM/RPD quotas."
+    },
+    {
+      "provider_id": "groq_free",
+      "display_name": "Groq Cloud (Free Tier)",
+      "provider_type": "openai_compatible",
+      "base_url": "https://api.groq.com/openai/v1",
+      "default_model": "llama-3.1-8b-instant",
+      "models": [
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile",
+        "gemma2-9b-it"
+      ],
+      "free_tier_rpm_limit": 30,
+      "free_tier_rpd_limit": 14400,
+      "requires_api_key": true,
+      "env_var_name": "GROQ_API_KEY",
+      "docs_url": "https://console.groq.com/docs/rate-limits",
+      "notes": "OpenAI-compatible REST endpoint with free-tier token and RPM/RPD limits."
+    },
+    {
+      "provider_id": "openrouter_free",
+      "display_name": "OpenRouter (:free Models)",
+      "provider_type": "openai_compatible",
+      "base_url": "https://openrouter.ai/api/v1",
+      "default_model": "meta-llama/llama-3.2-3b-instruct:free",
+      "models": [
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "google/gemma-2-9b-it:free",
+        "mistralai/mistral-7b-instruct:free"
+      ],
+      "free_tier_rpm_limit": 20,
+      "free_tier_rpd_limit": 200,
+      "requires_api_key": true,
+      "env_var_name": "OPENROUTER_API_KEY",
+      "docs_url": "https://openrouter.ai/docs/limits",
+      "notes": "Uses :free models; live /models queries automatically filter to :free entries."
+    },
+    {
+      "provider_id": "huggingface_free",
+      "display_name": "Hugging Face Inference API",
+      "provider_type": "huggingface_inference",
+      "base_url": "https://api-inference.huggingface.co",
+      "default_model": "Qwen/Qwen2.5-7B-Instruct",
+      "models": [
+        "Qwen/Qwen2.5-7B-Instruct",
+        "mistralai/Mistral-7B-Instruct-v0.3"
+      ],
+      "free_tier_rpm_limit": 15,
+      "free_tier_rpd_limit": null,
+      "requires_api_key": true,
+      "env_var_name": "HF_TOKEN",
+      "docs_url": "https://huggingface.co/docs/api-inference/rate-limits",
+      "notes": "Free serverless inference is rate-limited and cold models may return HTTP 503."
+    }
+  ]
+}

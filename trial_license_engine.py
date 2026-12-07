@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app_config import (
     APP_SLUG,
@@ -192,6 +192,10 @@ class LicenseStatus:
     remaining_exports: Optional[int]
     allowed_features: Tuple[str, ...]
     tamper_warning: Optional[str] = None
+    using_default_secret: bool = False
+
+
+RemoteLicenseVerifier = Callable[[LicensePayload, str], Tuple[bool, str]]
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -270,10 +274,39 @@ def format_device_id(fingerprint: Optional[str] = None) -> str:
     return f"{LICENSE_KEY_PREFIX}-DEV-{fp[0:4]}-{fp[4:8]}-{fp[8:12]}"
 
 
+def _load_build_time_secret() -> str:
+    """Read optional owner secret injected during packaged EXE builds."""
+    try:
+        import _build_secrets  # type: ignore
+
+        val = getattr(_build_secrets, "OWNER_LICENSE_SECRET", "")
+        return str(val).strip() if val else ""
+    except ImportError:
+        return ""
+
+
+def get_signing_secret_source(explicit_secret: Optional[str] = None) -> str:
+    """Return active secret source: explicit, env, build_time, or default_dev_salt."""
+    if explicit_secret and explicit_secret.strip():
+        return "explicit"
+    if os.environ.get(LICENSE_HMAC_ENV_VAR, "").strip():
+        return "env"
+    if _load_build_time_secret():
+        return "build_time"
+    return "default_dev_salt"
+
+
+def is_using_default_signing_secret(explicit_secret: Optional[str] = None) -> bool:
+    """Return True if no private owner secret was supplied via argument, env, or build."""
+    return get_signing_secret_source(explicit_secret) == "default_dev_salt"
+
+
 def _resolve_signing_secret(explicit_secret: Optional[str] = None) -> bytes:
+    """Derive the HMAC-SHA256 signing key from explicit secret, env, build-time module, or dev salt."""
     secret_str = (
-        explicit_secret
+        (explicit_secret.strip() if explicit_secret else "")
         or os.environ.get(LICENSE_HMAC_ENV_VAR, "").strip()
+        or _load_build_time_secret()
         or LICENSE_DEFAULT_SIGNING_SALT
     )
     return hashlib.sha256(f"{APP_SLUG}:{secret_str}".encode("utf-8")).digest()
@@ -357,6 +390,29 @@ def issue_license_key(
     return f"{LICENSE_KEY_PREFIX}1.{payload_b64}.{sig_b64}"
 
 
+def inspect_license_key(license_key: str) -> Tuple[bool, Optional[LicensePayload], str]:
+    """Decode and validate structural fields of a license key without trusting its signature."""
+    cleaned = "".join(license_key.strip().split())
+    if not cleaned:
+        return False, None, "License key is empty."
+
+    parts = cleaned.split(".")
+    if len(parts) != 3 or parts[0] != f"{LICENSE_KEY_PREFIX}1":
+        return (
+            False,
+            None,
+            f"Invalid key format. Expected a signed {LICENSE_KEY_PREFIX}1.<payload>.<signature> key.",
+        )
+
+    try:
+        payload_bytes = _b64url_decode(parts[1])
+        raw_dict = json.loads(payload_bytes.decode("utf-8"))
+        payload = LicensePayload.from_compact_dict(raw_dict)
+        return True, payload, "Decoded payload structure."
+    except Exception as exc:
+        return False, None, f"Malformed license payload: {exc}"
+
+
 def verify_license_key(
     license_key: str,
     *,
@@ -392,7 +448,15 @@ def verify_license_key(
 
 
 class TrialLicenseEngine:
-    """Stateful manager for customizable Free Trial and Owner-Controlled Licenses."""
+    """Stateful manager for customizable Free Trial and Owner-Controlled Licenses.
+
+    Security note:
+        Local trial and license files are sealed with HMAC-SHA256 bound to the
+        device fingerprint. For production distribution, configure a private
+        signing secret via ``LICENSE_HMAC_ENV_VAR`` (``TRICK_A4IF_LICENSE_SECRET``)
+        and optionally attach a ``remote_verifier`` callback for server-side /
+        Firebase verification without embedding fake network stubs.
+    """
 
     def __init__(
         self,
@@ -400,12 +464,15 @@ class TrialLicenseEngine:
         trial_policy: Optional[TrialPolicy] = None,
         owner_secret: Optional[str] = None,
         revoked_license_ids: Optional[Iterable[str]] = None,
+        remote_verifier: Optional[RemoteLicenseVerifier] = None,
     ) -> None:
         self.paths = ensure_directories(paths or get_app_paths())
         self.trial_policy = trial_policy or TrialPolicy()
         self._owner_secret = owner_secret
+        self._using_default_secret = is_using_default_signing_secret(owner_secret)
         self._signing_secret = _resolve_signing_secret(owner_secret)
         self._revoked_ids = {item.strip().upper() for item in (revoked_license_ids or []) if item.strip()}
+        self._remote_verifier = remote_verifier
         self.device_fingerprint = get_device_fingerprint()
         self.device_id = format_device_id(self.device_fingerprint)
 
@@ -445,7 +512,12 @@ class TrialLicenseEngine:
         except Exception as exc:
             return None, f"Failed to read state file: {exc}"
 
-    def _ensure_trial_state(self, now_epoch: float) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    def _ensure_trial_state(
+        self,
+        now_epoch: float,
+        *,
+        persist_last_seen: bool = True,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         body, err = self._read_sealed_state(self.paths.trial_file)
         if err:
             return None, err
@@ -458,14 +530,16 @@ class TrialLicenseEngine:
                 "clock_tampered": False,
                 "policy": asdict(self.trial_policy),
             }
-            self._write_sealed_state(self.paths.trial_file, fresh_body)
+            if persist_last_seen:
+                self._write_sealed_state(self.paths.trial_file, fresh_body)
             return fresh_body, None
 
         last_seen = float(body.get("last_seen_utc", 0))
         tolerance = int(self.trial_policy.clock_skew_tolerance_sec)
         if now_epoch + tolerance < last_seen:
             body["clock_tampered"] = True
-            self._write_sealed_state(self.paths.trial_file, body)
+            if persist_last_seen:
+                self._write_sealed_state(self.paths.trial_file, body)
             return body, (
                 "System clock appears to have moved backwards compared to the last recorded session."
             )
@@ -473,15 +547,89 @@ class TrialLicenseEngine:
         if body.get("clock_tampered"):
             return body, "Trial locked due to earlier system clock rollback."
 
-        if now_epoch > last_seen:
+        # Throttle routine last_seen_utc disk writes to avoid needless I/O during status polling
+        if persist_last_seen and int(now_epoch) - int(last_seen) >= 60:
             body["last_seen_utc"] = int(now_epoch)
             self._write_sealed_state(self.paths.trial_file, body)
 
         return body, None
 
     # ------------------------------------------------------------------
-    # Owner customization & revocation helpers
+    # Owner customization, authorization & revocation helpers
     # ------------------------------------------------------------------
+
+    def verify_owner_authorization(self, owner_secret: str) -> bool:
+        """Verify an owner-supplied secret against the active signing secret.
+
+        Returns False if ``owner_secret`` is empty or if only the unconfigured
+        default salt is active without an explicit owner secret set.
+        """
+        cleaned = (owner_secret or "").strip()
+        if not cleaned or self._using_default_secret:
+            return False
+        candidate_key = _resolve_signing_secret(cleaned)
+        return hmac.compare_digest(candidate_key, self._signing_secret)
+
+    def owner_clear_clock_tamper(
+        self,
+        *,
+        owner_secret: str,
+        clear_trial: bool = True,
+        clear_license: bool = True,
+        now_utc: Optional[float] = None,
+    ) -> LicenseStatus:
+        """Clear a stored ``clock_tampered`` flag after verified owner authorization.
+
+        Raises ``PermissionError`` if owner authorization fails.
+        """
+        if not self.verify_owner_authorization(owner_secret):
+            raise PermissionError(
+                "Owner authorization failed. Configure a private secret via "
+                f"{LICENSE_HMAC_ENV_VAR} (or owner_secret) and provide the matching secret."
+            )
+
+        now_epoch = float(now_utc if now_utc is not None else time.time())
+        if clear_trial and self.paths.trial_file.exists():
+            trial_body, trial_err = self._read_sealed_state(self.paths.trial_file)
+            if trial_err or trial_body is None:
+                raise ValueError(trial_err or "Trial state cannot be unlocked because it is corrupted.")
+            trial_body["clock_tampered"] = False
+            trial_body["last_seen_utc"] = int(now_epoch)
+            self._write_sealed_state(self.paths.trial_file, trial_body)
+
+        if clear_license and self.paths.license_file.exists():
+            lic_body, lic_err = self._read_sealed_state(self.paths.license_file)
+            if lic_err or lic_body is None:
+                raise ValueError(lic_err or "License state cannot be unlocked because it is corrupted.")
+            lic_body["clock_tampered"] = False
+            lic_body["last_seen_utc"] = int(now_epoch)
+            self._write_sealed_state(self.paths.license_file, lic_body)
+
+        return self.get_status(now_utc=now_epoch, persist_last_seen=False)
+
+    def owner_reset_trial(
+        self,
+        *,
+        owner_secret: str,
+        policy: Optional[TrialPolicy] = None,
+        now_utc: Optional[float] = None,
+    ) -> LicenseStatus:
+        """Intentionally reset Free Trial state after verified owner authorization.
+
+        Raises ``PermissionError`` if owner authorization fails.
+        """
+        if not self.verify_owner_authorization(owner_secret):
+            raise PermissionError(
+                "Owner authorization failed. Configure a private secret via "
+                f"{LICENSE_HMAC_ENV_VAR} (or owner_secret) and provide the matching secret."
+            )
+
+        effective_policy = policy or self.trial_policy
+        return self.configure_trial_policy(
+            effective_policy,
+            reset_usage=True,
+            now_utc=now_utc,
+        )
 
     def configure_trial_policy(
         self,
@@ -507,7 +655,7 @@ class TrialLicenseEngine:
             updated["policy"] = asdict(policy)
             updated["last_seen_utc"] = max(int(now_epoch), int(updated.get("last_seen_utc", 0)))
         self._write_sealed_state(self.paths.trial_file, updated)
-        return self.get_status(now_utc=now_epoch)
+        return self.get_status(now_utc=now_epoch, persist_last_seen=False)
 
     def revoke_license_ids(self, license_ids: Iterable[str]) -> None:
         """Register revoked license IDs so they are blocked immediately."""
@@ -633,7 +781,10 @@ class TrialLicenseEngine:
     # ------------------------------------------------------------------
 
     def _evaluate_license(
-        self, now_epoch: float
+        self,
+        now_epoch: float,
+        *,
+        persist_last_seen: bool = True,
     ) -> Optional[Tuple[LicensePayload, Dict[str, Any], Optional[AccessMode], Optional[str]]]:
         if not self.paths.license_file.exists():
             return None
@@ -670,11 +821,22 @@ class TrialLicenseEngine:
                 "Stored license does not match this device's hardware fingerprint.",
             )
 
+        if self._remote_verifier is not None:
+            remote_ok, remote_reason = self._remote_verifier(payload, self.device_fingerprint)
+            if not remote_ok:
+                return (
+                    payload,
+                    body,
+                    AccessMode.REVOKED,
+                    remote_reason or "Remote license verification rejected this license.",
+                )
+
         last_seen = float(body.get("last_seen_utc", 0))
         tolerance = int(self.trial_policy.clock_skew_tolerance_sec)
         if now_epoch + tolerance < last_seen or body.get("clock_tampered"):
             body["clock_tampered"] = True
-            self._write_sealed_state(self.paths.license_file, body)
+            if persist_last_seen:
+                self._write_sealed_state(self.paths.license_file, body)
             return (
                 payload,
                 body,
@@ -682,7 +844,7 @@ class TrialLicenseEngine:
                 "Subscription locked due to system clock rollback detection.",
             )
 
-        if now_epoch > last_seen:
+        if persist_last_seen and int(now_epoch) - int(last_seen) >= 60:
             body["last_seen_utc"] = int(now_epoch)
             self._write_sealed_state(self.paths.license_file, body)
 
@@ -705,12 +867,21 @@ class TrialLicenseEngine:
 
         return payload, body, None, None
 
-    def get_status(self, now_utc: Optional[float] = None) -> LicenseStatus:
-        """Return a complete, honest snapshot of current Trial or License status."""
+    def get_status(
+        self,
+        now_utc: Optional[float] = None,
+        *,
+        persist_last_seen: bool = True,
+    ) -> LicenseStatus:
+        """Return a complete, honest snapshot of current Trial or License status.
+
+        Set ``persist_last_seen=False`` for read-only UI polling or diagnostics
+        without writing timestamp updates to disk.
+        """
         now_epoch = float(now_utc if now_utc is not None else time.time())
 
         # 1. Check active / stored License first
-        lic_eval = self._evaluate_license(now_epoch)
+        lic_eval = self._evaluate_license(now_epoch, persist_last_seen=persist_last_seen)
         if lic_eval is not None:
             payload, body, block_mode, block_reason = lic_eval
             exports_used = int(body.get("exports_used", 0))
@@ -754,6 +925,7 @@ class TrialLicenseEngine:
                     remaining_exports=rem_exports,
                     allowed_features=payload.allowed_features,
                     tamper_warning=None,
+                    using_default_secret=self._using_default_secret,
                 )
 
             return LicenseStatus(
@@ -778,10 +950,14 @@ class TrialLicenseEngine:
                 remaining_exports=rem_exports,
                 allowed_features=payload.allowed_features,
                 tamper_warning=block_reason if block_mode == AccessMode.TAMPERED else None,
+                using_default_secret=self._using_default_secret,
             )
 
         # 2. Evaluate Free Trial state
-        trial_body, trial_err = self._ensure_trial_state(now_epoch)
+        trial_body, trial_err = self._ensure_trial_state(
+            now_epoch,
+            persist_last_seen=persist_last_seen,
+        )
         if trial_err or trial_body is None:
             return LicenseStatus(
                 is_active=False,
@@ -805,6 +981,7 @@ class TrialLicenseEngine:
                 remaining_exports=0,
                 allowed_features=(),
                 tamper_warning=trial_err,
+                using_default_secret=self._using_default_secret,
             )
 
         started_utc = int(trial_body["started_utc"])
@@ -847,6 +1024,7 @@ class TrialLicenseEngine:
                 remaining_hours=0.0,
                 remaining_exports=rem_exports,
                 allowed_features=allowed_features,
+                using_default_secret=self._using_default_secret,
             )
 
         if exports_limit_opt is not None and exports_used >= exports_limit_opt:
@@ -874,6 +1052,7 @@ class TrialLicenseEngine:
                 remaining_hours=rem_hours,
                 remaining_exports=0,
                 allowed_features=allowed_features,
+                using_default_secret=self._using_default_secret,
             )
 
         quota_desc = (
@@ -902,6 +1081,7 @@ class TrialLicenseEngine:
             remaining_hours=rem_hours,
             remaining_exports=rem_exports,
             allowed_features=allowed_features,
+            using_default_secret=self._using_default_secret,
         )
 
     def check_feature_access(
@@ -909,10 +1089,11 @@ class TrialLicenseEngine:
         feature: FeatureModule | str,
         *,
         now_utc: Optional[float] = None,
+        persist_last_seen: bool = True,
     ) -> AccessDecision:
         """Check whether a workflow module is currently permitted to run/export."""
         feature_name = feature.value if isinstance(feature, FeatureModule) else str(feature).strip().lower()
-        status = self.get_status(now_utc=now_utc)
+        status = self.get_status(now_utc=now_utc, persist_last_seen=persist_last_seen)
         expires_iso = status.license_expires_iso if status.is_licensed else status.trial_expires_iso
 
         if not status.is_active:
