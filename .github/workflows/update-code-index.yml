@@ -1,0 +1,95 @@
+name: Update Live Code Index
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "repo_files.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-code-index-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate repo_files.json
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+
+          skip_dirs = {
+              ".git",
+              ".github",
+              "__pycache__",
+              "node_modules",
+              ".gradle",
+              "build",
+              ".idea",
+              ".vscode",
+          }
+          allowed_ext = (
+              ".py",
+              ".kt",
+              ".kts",
+              ".js",
+              ".ts",
+              ".jsx",
+              ".tsx",
+              ".html",
+              ".css",
+              ".json",
+              ".md",
+              ".txt",
+              ".xml",
+              ".gradle",
+              ".properties",
+              ".toml",
+              ".yml",
+              ".yaml",
+              ".sh",
+              ".bat",
+              ".ps1",
+          )
+
+          files = []
+          for root, dirs, filenames in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in skip_dirs]
+              for name in sorted(filenames):
+                  lower_name = name.lower()
+                  if lower_name.startswith(".env"):
+                      continue
+                  if lower_name.endswith(allowed_ext):
+                      rel = os.path.relpath(os.path.join(root, name), ".").replace("\\", "/")
+                      if rel.startswith("./"):
+                          rel = rel[2:]
+                      files.append(rel)
+
+          payload = {
+              "updated_at": os.environ.get("GITHUB_SHA", ""),
+              "count": len(files),
+              "files": files,
+          }
+          with open("repo_files.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2, ensure_ascii=False)
+          EOF
+
+      - name: Commit and push repo_files.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo_files.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update repo_files.json live code index"
+            git push
+          fi
